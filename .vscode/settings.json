@@ -1,0 +1,11 @@
+{
+  // rust-analyzer 専用の target ディレクトリを使い、ターミナルの cargo run/build と
+  // キャッシュを奪い合わないようにする（check が重い最大の原因の対策）
+  "rust-analyzer.cargo.targetDir": true,
+  // 保存時に check を走らせる（デフォルト true）。手動だけにしたいなら "check" ではなく false
+  "rust-analyzer.checkOnSave": true,
+  // check は clippy より軽い。重さが気になるうちは check のまま
+  "rust-analyzer.check.command": "check",
+  // 単一クレートなのでワークスペース全体ではなく現在のパッケージだけ見る
+  "rust-analyzer.check.workspace": false
+}
