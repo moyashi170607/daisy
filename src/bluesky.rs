@@ -1,101 +1,84 @@
 use bevy::prelude::*;
 
-// main.rs で定義した共有の型を借りてくる（crate = このクレートのルート = main.rs）
 use crate::GameState;
+use crate::scene::{LoopLayer, Player, spawn_looping_layer};
+use crate::scroll::Scrollable;
+use crate::transition::SceneExit;
 
 pub struct BlueSkyPlugin;
 
-/// Back BlueSky
-#[derive(Component)]
-struct BackBlueSky;
-
-#[derive(Component)]
-struct GrassField;
-
-/// player
-#[derive(Component)]
-struct Player;
-
-/// Tree
-#[derive(Component)]
-struct Tree;
-
-/// スクロールする物すべてに付ける目印。速さ(speed)を各自が持つ
-#[derive(Component)]
-struct Scrollable {
-    speed: f32,
-}
-
 impl Plugin for BlueSkyPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(OnEnter(GameState::BlueSky), spawn_bluesky)
-            .add_systems(Update, scroll_objects.run_if(in_state(GameState::BlueSky)));
+        app.add_systems(OnEnter(GameState::BlueSky), setup);
     }
 }
 
-fn spawn_bluesky(mut commands: Commands, asset_server: Res<AssetServer>) {
-    //青空
-    commands.spawn((
-        Sprite::from_image(asset_server.load("img/back/back_bluesky.png")),
-        Transform::from_xyz(0.0, 0.0, 0.0),
-        BackBlueSky,
-        DespawnOnExit(GameState::BlueSky),
-    ));
+fn setup(mut commands: Commands, asset_server: Res<AssetServer>) {
+    let state = GameState::BlueSky;
 
-    //草原
-    commands.spawn((
-        Sprite::from_image(asset_server.load("img/back/grass_field.png")),
-        Transform::from_xyz(0.0, -180.0, 5.0),
-        GrassField,
-        DespawnOnExit(GameState::BlueSky),
-    ));
+    // 青空
+    spawn_looping_layer(
+        &mut commands,
+        &asset_server,
+        state,
+        LoopLayer {
+            image: "img/back/bluesky_pix.png",
+            src_width: 256.0,
+            scale: 4.5,
+            y: 0.0,
+            z: 0.0,
+            speed: 40.0,
+        },
+    );
+    // 草原
+    spawn_looping_layer(
+        &mut commands,
+        &asset_server,
+        state,
+        LoopLayer {
+            image: "img/back/grass.png",
+            src_width: 256.0,
+            scale: 6.0,
+            y: -180.0,
+            z: 5.0,
+            speed: 350.0,
+        },
+    );
 
-    // プレイヤー
+    // 自転車
     commands.spawn((
-        Sprite::from_image(asset_server.load("img/chara/player.png")),
-        Transform::from_xyz(0.0, -10.0, 7.0),
+        Sprite::from_image(asset_server.load("img/chara/bycycle.png")),
+        Transform::from_xyz(0.0, 0.0, 7.0).with_scale(Vec3::splat(3.0)),
         Player,
-        DespawnOnExit(GameState::BlueSky),
+        DespawnOnExit(state),
     ));
 
-    // 木
-    //(x,y,z,scale,speed)
+    // 木（手前は速く大きく、奥はゆっくり小さく）
     let trees = [
-        (300.0, 90.0, 10.0, 1.5, 350.0),
-        (-300.0, 90.0, 10.0, 1.5, 350.0),
-        (500.0, 60.0, 3.0, 1.2, 120.0),
-        (100.0, 60.0, 3.0, 1.2, 120.0),
+        (Vec3::new(300.0, 60.0, 10.0), 10.0, 350.0),
+        (Vec3::new(-300.0, 60.0, 10.0), 10.0, 350.0),
+        (Vec3::new(500.0, 60.0, 3.0), 8.0, 120.0),
+        (Vec3::new(100.0, 60.0, 3.0), 8.0, 120.0),
     ];
-
-    for (x, y, z, scale, speed) in trees {
+    for (pos, scale, speed) in trees {
         commands.spawn((
-            Sprite::from_image(asset_server.load("img/object/tree.png")),
-            Transform::from_xyz(x, y, z).with_scale(Vec3::splat(scale)),
-            Tree,
-            Scrollable { speed },
-            DespawnOnExit(GameState::BlueSky),
+            Sprite::from_image(asset_server.load("img/object/tree_pixel.png")),
+            Transform::from_translation(pos).with_scale(Vec3::splat(scale)),
+            Scrollable { speed, wrap: 700.0 },
+            DespawnOnExit(state),
         ));
     }
-}
 
-fn scroll_objects(
-    keys: Res<ButtonInput<KeyCode>>,
-    time: Res<Time>,
-    mut query: Query<(&mut Transform, &Scrollable)>,
-) {
-    let mut dir = 0.0;
-    if keys.pressed(KeyCode::ArrowLeft) || keys.pressed(KeyCode::KeyA) {
-        dir += 1.0;
-    }
-    if keys.pressed(KeyCode::ArrowRight) || keys.pressed(KeyCode::KeyD) {
-        dir -= 1.0;
-    }
-
-    for (mut transform, scrollable) in &mut query {
-        transform.translation.x += dir * scrollable.speed * time.delta_secs();
-
-        if transform.translation.x < -700.0 {
-            transform.translation.x = 700.0;
-        }
-    }
+    // 締め: 2000px 進んだら大きな木で画面を覆って海へ
+    commands.insert_resource(SceneExit {
+        goal: 2000.0,
+        speed: 350.0,
+        cover_image: "img/object/tree_pixel.png",
+        cover_src_width: 32.0,
+        cover_scale: 40.0,
+        cover_y: 0.0,
+        cover_speed: 1000.0,
+        next: GameState::Sea,
+        ..default()
+    });
 }

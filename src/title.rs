@@ -21,6 +21,12 @@ fn spawn_title(mut commands: Commands, asset_server: Res<AssetServer>) {
         WaitTimer(Timer::from_seconds(2.0, TimerMode::Once)),
         DespawnOnExit(GameState::Title), // Title を抜けたら自動で削除
     ));
+
+    commands.spawn((
+        Sprite::from_image(asset_server.load("img/logo.png")),
+        Transform::from_xyz(0.0, 0.0, 7.0).with_scale(Vec3::splat(5.0)),
+        DespawnOnExit(GameState::Title),
+    ));
 }
 
 fn timer_timeout(
